@@ -1,5 +1,8 @@
 package uk.gov.hmcts.cp.subscription.integration.e2e;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
 import lombok.extern.slf4j.Slf4j;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -9,11 +12,15 @@ import org.springframework.core.env.SystemEnvironmentPropertySource;
 import org.springframework.test.context.ContextConfiguration;
 import org.wiremock.spring.ConfigureWireMock;
 import org.wiremock.spring.EnableWireMock;
+import org.slf4j.LoggerFactory;
+import uk.gov.hmcts.cp.filters.ClientIdResolutionFilter;
+import uk.gov.hmcts.cp.subscription.controllers.NotificationController;
 import uk.gov.hmcts.cp.subscription.integration.helpers.JwtHelper;
 import uk.gov.hmcts.cp.subscription.integration.IntegrationTestBase;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -96,6 +103,12 @@ class ClientIdAliasE2EIntegrationTest extends IntegrationTestBase {
                 });
     }
 
+    @Test
+    void route_should_be_logged_as_cnp_when_the_alias_fires_and_cp_when_it_does_not() throws Exception {
+        assertThat(routeRecordedFor(CNP_CLIENT_ID)).isEqualTo("CNP");
+        assertThat(routeRecordedFor(CP_CLIENT_ID)).isEqualTo("CP");
+    }
+
     /** 403 rather than 404 is this service's existing behaviour for a subscription you do not own. */
     @Test
     void unmapped_client_id_should_not_reach_the_subscription() throws Exception {
@@ -116,6 +129,29 @@ class ClientIdAliasE2EIntegrationTest extends IntegrationTestBase {
         stubMaterialMetadata(MATERIAL_ID);
         stubMaterialContent(MATERIAL_ID);
         stubMaterialBinary(MATERIAL_ID);
+    }
+
+    /**
+     * Takes the route from a real log event, since that is the claim being made. MDC is cleared on
+     * the way out of the filter, so it cannot be read once the call has returned.
+     */
+    private String routeRecordedFor(final UUID clientId) throws Exception {
+        final Logger logger = (Logger) LoggerFactory.getLogger(NotificationController.class);
+        final ListAppender<ILoggingEvent> logged = new ListAppender<>();
+        logged.start();
+        logger.addAppender(logged);
+        try {
+            mockMvc.perform(get(DOCUMENT_URI, subscriptionId, documentId)
+                            .header("Authorization", JwtHelper.bearerTokenWithAzp(clientId.toString())))
+                    .andExpect(status().isOk());
+            return logged.list.stream()
+                    .map(event -> event.getMDCPropertyMap().get(ClientIdResolutionFilter.MDC_CLIENT_ROUTE))
+                    .filter(Objects::nonNull)
+                    .findFirst()
+                    .orElse(null);
+        } finally {
+            logger.detachAppender(logged);
+        }
     }
 
     private void then_the_document_is_returned_for(final UUID clientId) throws Exception {
