@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import uk.gov.hmcts.cp.auth.AuthMode;
 import uk.gov.hmcts.cp.auth.AuthorizationPolicy;
+import uk.gov.hmcts.cp.auth.ClientIdAliases;
 import uk.gov.hmcts.cp.auth.EntraAuthProperties;
 import uk.gov.hmcts.cp.auth.EntraTokenValidator;
 import uk.gov.hmcts.cp.auth.TokenValidationException;
@@ -54,15 +55,18 @@ public class ClientIdResolutionFilter extends OncePerRequestFilter {
     private final AuthorizationPolicy authorizationPolicy;
     private final EntraAuthProperties authProperties;
     private final MeterRegistry meterRegistry;
+    private final ClientIdAliases clientIdAliases;
 
     public ClientIdResolutionFilter(final EntraTokenValidator tokenValidator,
                                     final AuthorizationPolicy authorizationPolicy,
                                     final EntraAuthProperties authProperties,
-                                    final MeterRegistry meterRegistry) {
+                                    final MeterRegistry meterRegistry,
+                                    final ClientIdAliases clientIdAliases) {
         this.tokenValidator = tokenValidator;
         this.authorizationPolicy = authorizationPolicy;
         this.authProperties = authProperties;
         this.meterRegistry = meterRegistry;
+        this.clientIdAliases = clientIdAliases;
     }
 
     @Override
@@ -76,7 +80,7 @@ public class ClientIdResolutionFilter extends OncePerRequestFilter {
                                     @Nonnull final FilterChain filterChain) throws ServletException, IOException {
         final ValidatedCaller caller;
         try {
-            caller = resolveCaller(request);
+            caller = clientIdAliases.applyTo(resolveCaller(request));
         } catch (final TokenValidationException ex) {
             reject(request, response, ex);
             return;
