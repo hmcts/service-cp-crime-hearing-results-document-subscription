@@ -85,6 +85,11 @@ auth:
   jwks-uri: ${AUTH_JWKS_URI:}
   clock-skew-seconds: ${AUTH_CLOCK_SKEW_SECONDS:60}
   jwks-cache-ttl-seconds: ${AUTH_JWKS_CACHE_TTL_SECONDS:600}
+  # Migration only. Comma-separated <cnp client id>=<cp client id> pairs, set per environment
+  # in cp-vp-aks-deploy. A subscriber arriving through CNP APIM presents its CP-access app id,
+  # which is not the one its subscription was created under; the alias resolves it back so the
+  # existing client row, subscription and HMAC key keep working. Blank means no aliasing.
+  client-aliases: ${AUTH_CLIENT_ALIASES:}
 
 hearing-event:
   disabled-in-dev: ${HEARING_EVENT_DISABLED_IN_DEV:false}

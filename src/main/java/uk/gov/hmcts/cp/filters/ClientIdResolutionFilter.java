@@ -16,6 +16,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 import uk.gov.hmcts.cp.auth.AuthMode;
 import uk.gov.hmcts.cp.auth.AuthorizationPolicy;
+import uk.gov.hmcts.cp.auth.ClientIdAliases;
 import uk.gov.hmcts.cp.auth.EntraAuthProperties;
 import uk.gov.hmcts.cp.auth.EntraTokenValidator;
 import uk.gov.hmcts.cp.auth.TokenValidationException;
@@ -45,6 +46,17 @@ public class ClientIdResolutionFilter extends OncePerRequestFilter {
 
     public static final String MDC_CLIENT_ID = "clientId";
 
+    /**
+     * Which gateway the caller came through, for the duration of the CNP migration. An aliased
+     * client id is one CNP APIM's token swap produced, so the alias firing is the signal; a caller
+     * still reaching CP APIM directly is unaliased. Once the aliases are retired every caller
+     * reports CP, so this is only meaningful while they exist.
+     */
+    public static final String MDC_CLIENT_ROUTE = "clientRoute";
+
+    private static final String ROUTE_CP = "CP";
+    private static final String ROUTE_CNP = "CNP";
+
     private static final String METRIC_SUCCESS = "cp.auth.success";
     private static final String METRIC_FAILURE = "cp.auth.failure";
     private static final String METRIC_OBSERVED_FAILURE = "cp.auth.observed.failure";
@@ -54,15 +66,18 @@ public class ClientIdResolutionFilter extends OncePerRequestFilter {
     private final AuthorizationPolicy authorizationPolicy;
     private final EntraAuthProperties authProperties;
     private final MeterRegistry meterRegistry;
+    private final ClientIdAliases clientIdAliases;
 
     public ClientIdResolutionFilter(final EntraTokenValidator tokenValidator,
                                     final AuthorizationPolicy authorizationPolicy,
                                     final EntraAuthProperties authProperties,
-                                    final MeterRegistry meterRegistry) {
+                                    final MeterRegistry meterRegistry,
+                                    final ClientIdAliases clientIdAliases) {
         this.tokenValidator = tokenValidator;
         this.authorizationPolicy = authorizationPolicy;
         this.authProperties = authProperties;
         this.meterRegistry = meterRegistry;
+        this.clientIdAliases = clientIdAliases;
     }
 
     @Override
@@ -74,19 +89,22 @@ public class ClientIdResolutionFilter extends OncePerRequestFilter {
     protected void doFilterInternal(@Nonnull final HttpServletRequest request,
                                     @Nonnull final HttpServletResponse response,
                                     @Nonnull final FilterChain filterChain) throws ServletException, IOException {
-        final ValidatedCaller caller;
+        final ValidatedCaller authenticated;
         try {
-            caller = resolveCaller(request);
+            authenticated = resolveCaller(request);
         } catch (final TokenValidationException ex) {
             reject(request, response, ex);
             return;
         }
+        final ValidatedCaller caller = clientIdAliases.applyTo(authenticated);
 
         MDC.put(MDC_CLIENT_ID, caller.clientId().toString());
+        MDC.put(MDC_CLIENT_ROUTE, caller.clientId().equals(authenticated.clientId()) ? ROUTE_CP : ROUTE_CNP);
         try {
             filterChain.doFilter(request, response);
         } finally {
             MDC.remove(MDC_CLIENT_ID);
+            MDC.remove(MDC_CLIENT_ROUTE);
         }
     }
 

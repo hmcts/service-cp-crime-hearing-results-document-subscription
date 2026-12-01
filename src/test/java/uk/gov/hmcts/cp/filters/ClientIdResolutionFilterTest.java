@@ -22,6 +22,7 @@ import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.mock.web.MockHttpServletResponse;
 import uk.gov.hmcts.cp.auth.AuthMode;
 import uk.gov.hmcts.cp.auth.AuthorizationPolicy;
+import uk.gov.hmcts.cp.auth.ClientIdAliases;
 import uk.gov.hmcts.cp.auth.EntraAuthProperties;
 import uk.gov.hmcts.cp.auth.EntraTokenValidator;
 import uk.gov.hmcts.cp.auth.TokenValidationException;
@@ -272,7 +273,8 @@ class ClientIdResolutionFilterTest {
                 tokenValidator,
                 new AuthorizationPolicy(),
                 properties(mode),
-                meterRegistry);
+                meterRegistry,
+                new ClientIdAliases(""));
     }
 
     private static EntraAuthProperties properties(final AuthMode mode) {
