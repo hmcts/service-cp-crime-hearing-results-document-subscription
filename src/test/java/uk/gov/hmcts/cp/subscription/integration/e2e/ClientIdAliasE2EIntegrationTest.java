@@ -76,17 +76,17 @@ class ClientIdAliasE2EIntegrationTest extends IntegrationTestBase {
 
     @Test
     void cnp_client_id_should_retrieve_the_document_of_the_subscription_it_is_aliased_to() throws Exception {
-        then_the_document_is_returned_to(CNP_CLIENT_ID);
+        then_the_document_is_returned_for(CNP_CLIENT_ID);
     }
 
     @Test
     void cp_client_id_should_still_retrieve_the_document_unchanged() throws Exception {
-        then_the_document_is_returned_to(CP_CLIENT_ID);
+        then_the_document_is_returned_for(CP_CLIENT_ID);
     }
 
     @Test
     void retrieving_through_the_cnp_client_id_should_not_create_a_second_client_row() throws Exception {
-        then_the_document_is_returned_to(CNP_CLIENT_ID);
+        then_the_document_is_returned_for(CNP_CLIENT_ID);
 
         assertThat(clientRepository.findAll())
                 .singleElement()
@@ -118,7 +118,7 @@ class ClientIdAliasE2EIntegrationTest extends IntegrationTestBase {
         stubMaterialBinary(MATERIAL_ID);
     }
 
-    private void then_the_document_is_returned_to(final UUID clientId) throws Exception {
+    private void then_the_document_is_returned_for(final UUID clientId) throws Exception {
         mockMvc.perform(get(DOCUMENT_URI, subscriptionId, documentId)
                         .header("Authorization", JwtHelper.bearerTokenWithAzp(clientId.toString())))
                 .andExpect(status().isOk())
