@@ -6,8 +6,6 @@ import org.mockito.InjectMocks;
 import org.mockito.junit.jupiter.MockitoExtension;
 import uk.gov.hmcts.cp.servicebus.model.ServiceBusWrappedMessage;
 
-import java.util.UUID;
-
 import static org.assertj.core.api.Assertions.assertThat;
 
 @ExtendWith(MockitoExtension.class)
@@ -18,7 +16,7 @@ class ServiceBusWrapperMapperTest {
 
     @Test
     void mapper_should_create_new_object() {
-        UUID correlationId = UUID.randomUUID();
+        String correlationId = "caller-correlation-id-0001";
         ServiceBusWrappedMessage response = wrapperMapper.newWrapper(correlationId, 1, "https://callback", "wrapped-message");
         assertThat(response.getCorrelationId()).isEqualTo(correlationId);
         assertThat(response.getFailureCount()).isEqualTo(1);

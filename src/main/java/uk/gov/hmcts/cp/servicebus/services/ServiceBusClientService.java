@@ -8,6 +8,7 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.cp.filters.UUIDService;
 import uk.gov.hmcts.cp.servicebus.mapper.ServiceBusMapper;
 import uk.gov.hmcts.cp.servicebus.mapper.ServiceBusWrapperMapper;
 import uk.gov.hmcts.cp.servicebus.model.ServiceBusWrappedMessage;
@@ -18,7 +19,6 @@ import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
-import java.util.UUID;
 
 import static uk.gov.hmcts.cp.filters.TracingFilter.CORRELATION_ID_KEY;
 
@@ -35,10 +35,11 @@ public class ServiceBusClientService {
     private final ServiceBusMapper mapper;
     private final JsonMapper jsonMapper;
     private final ServiceBusRetryService retryService;
+    private final UUIDService uuidService;
 
     public void queueMessage(final String queueName, final String targetUrl, final String messageString, final int failureCount) {
         final ServiceBusSenderClient serviceBusSenderClient = clientFactory.senderClient(queueName);
-        final UUID correlationId = UUID.fromString(MDC.get(CORRELATION_ID_KEY));
+        final String correlationId = currentCorrelationId(queueName);
         final ServiceBusWrappedMessage wrappedMessage = wrapperMapper.newWrapper(correlationId, failureCount, targetUrl, messageString);
         final OffsetDateTime nextTryTime = retryService.getNextTryTime(failureCount);
         final ServiceBusMessage serviceBusMessage = mapper.newMessage(jsonMapper.toJson(wrappedMessage), nextTryTime);
@@ -46,6 +47,16 @@ public class ServiceBusClientService {
         serviceBusSenderClient.sendMessage(serviceBusMessage);
         serviceBusSenderClient.close();
         log.info("Sent message to queue:{} with failCount:{} nextTryTime:{}", queueName, failureCount, nextTryTime);
+    }
+
+    private String currentCorrelationId(final String queueName) {
+        final String correlationId = MDC.get(CORRELATION_ID_KEY);
+        if (correlationId == null || correlationId.isBlank()) {
+            final String generated = uuidService.randomString();
+            log.info("No correlationId in MDC for message to queue:{}. Generated correlationId:{}", queueName, generated);
+            return generated;
+        }
+        return correlationId;
     }
 
     public int clearDeadLetterQueue(final String queueName, final int olderThanDays) {

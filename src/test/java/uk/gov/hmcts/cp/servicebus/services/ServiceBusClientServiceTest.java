@@ -5,12 +5,14 @@ import com.azure.messaging.servicebus.ServiceBusMessage;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
 import com.azure.messaging.servicebus.ServiceBusSenderClient;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.MDC;
+import uk.gov.hmcts.cp.filters.UUIDService;
 import uk.gov.hmcts.cp.servicebus.mapper.ServiceBusMapper;
 import uk.gov.hmcts.cp.servicebus.mapper.ServiceBusWrapperMapper;
 import uk.gov.hmcts.cp.servicebus.model.ServiceBusWrappedMessage;
@@ -19,13 +21,13 @@ import uk.gov.hmcts.cp.subscription.services.JsonMapper;
 import java.time.OffsetDateTime;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static uk.gov.hmcts.cp.filters.TracingFilter.CORRELATION_ID_KEY;
@@ -44,6 +46,8 @@ class ServiceBusClientServiceTest {
     ServiceBusMapper mapper;
     @Mock
     JsonMapper jsonMapper;
+    @Mock
+    UUIDService uuidService;
 
     @InjectMocks
     ServiceBusClientService clientService;
@@ -58,12 +62,19 @@ class ServiceBusClientServiceTest {
     ServiceBusWrappedMessage wrappedMessage = ServiceBusWrappedMessage.builder().build();
     ServiceBusMessage serviceBusMessage = new ServiceBusMessage("wrapped-Message");
 
+    private static final String CORRELATION_ID = "caller-correlation-id-0001";
+    private static final String GENERATED_CORRELATION_ID = "11111111-2222-3333-4444-555555555555";
+
+    @AfterEach
+    void tearDown() {
+        MDC.remove(CORRELATION_ID_KEY);
+    }
+
     @Test
     void queue_message_should_pass_to_queue() {
-        UUID correlationId = UUID.randomUUID();
-        MDC.put(CORRELATION_ID_KEY, correlationId.toString());
+        MDC.put(CORRELATION_ID_KEY, CORRELATION_ID);
         when(clientFactory.senderClient(NOTIFICATIONS_INBOUND_QUEUE)).thenReturn(senderClient);
-        when(wrapperMapper.newWrapper(correlationId, 1, callbackUrl, "message")).thenReturn(wrappedMessage);
+        when(wrapperMapper.newWrapper(CORRELATION_ID, 1, callbackUrl, "message")).thenReturn(wrappedMessage);
         when(jsonMapper.toJson(wrappedMessage)).thenReturn("wrapped-message");
         when(retryService.getNextTryTime(1)).thenReturn(nextTryTime);
         when(mapper.newMessage("wrapped-message", nextTryTime)).thenReturn(serviceBusMessage);
@@ -72,7 +83,36 @@ class ServiceBusClientServiceTest {
 
         verify(senderClient).sendMessage(serviceBusMessage);
         verify(senderClient).close();
-        MDC.remove("correlationId");
+        verify(uuidService, never()).randomString();
+    }
+
+    @Test
+    void queue_message_should_generate_correlation_id_when_MDC_empty() {
+        when(uuidService.randomString()).thenReturn(GENERATED_CORRELATION_ID);
+        when(clientFactory.senderClient(NOTIFICATIONS_INBOUND_QUEUE)).thenReturn(senderClient);
+        when(wrapperMapper.newWrapper(GENERATED_CORRELATION_ID, 0, null, "message")).thenReturn(wrappedMessage);
+        when(jsonMapper.toJson(wrappedMessage)).thenReturn("wrapped-message");
+        when(retryService.getNextTryTime(0)).thenReturn(nextTryTime);
+        when(mapper.newMessage("wrapped-message", nextTryTime)).thenReturn(serviceBusMessage);
+
+        clientService.queueMessage(NOTIFICATIONS_INBOUND_QUEUE, null, "message", 0);
+
+        verify(senderClient).sendMessage(serviceBusMessage);
+    }
+
+    @Test
+    void queue_message_should_generate_correlation_id_when_MDC_blank() {
+        MDC.put(CORRELATION_ID_KEY, " ");
+        when(uuidService.randomString()).thenReturn(GENERATED_CORRELATION_ID);
+        when(clientFactory.senderClient(NOTIFICATIONS_INBOUND_QUEUE)).thenReturn(senderClient);
+        when(wrapperMapper.newWrapper(GENERATED_CORRELATION_ID, 0, null, "message")).thenReturn(wrappedMessage);
+        when(jsonMapper.toJson(wrappedMessage)).thenReturn("wrapped-message");
+        when(retryService.getNextTryTime(0)).thenReturn(nextTryTime);
+        when(mapper.newMessage("wrapped-message", nextTryTime)).thenReturn(serviceBusMessage);
+
+        clientService.queueMessage(NOTIFICATIONS_INBOUND_QUEUE, null, "message", 0);
+
+        verify(senderClient).sendMessage(serviceBusMessage);
     }
 
     @Test
