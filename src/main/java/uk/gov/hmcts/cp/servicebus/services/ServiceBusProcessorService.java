@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.cp.filters.UUIDService;
 import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 import uk.gov.hmcts.cp.servicebus.model.ServiceBusWrappedMessage;
 import uk.gov.hmcts.cp.subscription.services.JsonMapper;
@@ -38,6 +39,7 @@ public class ServiceBusProcessorService {
     private final ServiceBusClientService clientService;
     private final JsonMapper jsonMapper;
     private final ServiceBusHandlers serviceBusHandlers;
+    private final UUIDService uuidService;
 
     @Value("${service-bus.auto-start-processors:true}")
     private boolean autoStartProcessors;
@@ -90,9 +92,9 @@ public class ServiceBusProcessorService {
     public void handleMessage(final String queueName, final ServiceBusReceivedMessageContext context) {
         final String wrappedMessageString = context.getMessage().getBody().toString();
         final ServiceBusWrappedMessage queueMessage = jsonMapper.fromJson(wrappedMessageString, ServiceBusWrappedMessage.class);
-        log.info("handleMessage processing {} with targetUrl:{}", queueName, queueMessage.getTargetUrl());
         try {
-            MDC.put(CORRELATION_ID_KEY, queueMessage.getCorrelationId().toString());
+            restoreCorrelationId(queueName, queueMessage);
+            log.info("handleMessage processing {} with targetUrl:{}", queueName, queueMessage.getTargetUrl());
             serviceBusHandlers.handleMessage(queueName, queueMessage.getTargetUrl(), queueMessage.getMessage());
         } catch (HttpClientErrorException.NotFound notFound) {
             final int failureCount = queueMessage.getFailureCount() + 1;
@@ -113,6 +115,17 @@ public class ServiceBusProcessorService {
             // Because we added a new message and swallowed the error then the current message will be dropped
         } finally {
             MDC.remove(CORRELATION_ID_KEY);
+        }
+    }
+
+    private void restoreCorrelationId(final String queueName, final ServiceBusWrappedMessage queueMessage) {
+        final String received = queueMessage.getCorrelationId();
+        if (received == null || received.isBlank()) {
+            final String generated = uuidService.randomString();
+            MDC.put(CORRELATION_ID_KEY, generated);
+            log.info("No correlationId on message from queue:{}. Generated correlationId:{}", queueName, generated);
+        } else {
+            MDC.put(CORRELATION_ID_KEY, received);
         }
     }
 

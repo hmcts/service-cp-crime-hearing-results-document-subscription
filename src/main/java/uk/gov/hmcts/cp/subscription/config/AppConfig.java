@@ -3,6 +3,8 @@ package uk.gov.hmcts.cp.subscription.config;
 import com.nimbusds.jose.jwk.source.JWKSource;
 import com.nimbusds.jose.jwk.source.JWKSourceBuilder;
 import com.nimbusds.jose.proc.SecurityContext;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.restclient.RestTemplateBuilder;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.client.RestTemplate;
@@ -14,7 +16,6 @@ import java.net.MalformedURLException;
 import java.net.URI;
 import java.time.Clock;
 import java.time.Duration;
-import java.util.List;
 
 @Configuration
 public class AppConfig {
@@ -49,11 +50,14 @@ public class AppConfig {
         return new EntraTokenValidator(authProperties, entraJwkSource);
     }
 
+    // The simple factory keeps the HttpURLConnection transport; the builder would otherwise pick one from the classpath.
     @Bean
-    public RestTemplate restTemplate(final OutboundTracingInterceptor outboundCorrelationIdInterceptor) {
-        final RestTemplate restTemplate = new RestTemplate();
-        restTemplate.setInterceptors(List.of(outboundCorrelationIdInterceptor));
-        return restTemplate;
+    public RestTemplate restTemplate(final RestTemplateBuilder restTemplateBuilder,
+                                     final OutboundTracingInterceptor outboundTracingInterceptor) {
+        return restTemplateBuilder
+                .requestFactoryBuilder(ClientHttpRequestFactoryBuilder.simple())
+                .additionalInterceptors(outboundTracingInterceptor)
+                .build();
     }
 
     @Bean
