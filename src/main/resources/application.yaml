@@ -59,7 +59,6 @@ cp:
     block-on-failure: ${AUDIT_BLOCK_ON_FAILURE:false}
     hosts:
       - ${ARTEMIS_HOST_PRIMARY:localhost}
-      - ${ARTEMIS_HOST_SECONDARY:localhost}
 
 auth:
   # OFF | OBSERVE | ENFORCE. OFF and OBSERVE take the client id from an UNVERIFIED token and are
