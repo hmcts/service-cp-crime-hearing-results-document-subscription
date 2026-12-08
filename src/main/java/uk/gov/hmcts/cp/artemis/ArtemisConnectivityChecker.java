@@ -7,8 +7,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 
-import java.util.List;
-
 @Service
 @Slf4j
 public class ArtemisConnectivityChecker {
@@ -19,27 +17,15 @@ public class ArtemisConnectivityChecker {
     @Value("${cp.audit.hosts[0]}")
     private String primaryHost;
 
-    @Value("${cp.audit.hosts[1]}")
-    private String secondaryHost;
-
     @Scheduled(cron = "0 0 * * * *")
     public void checkConnectivity() {
-        final boolean allOk = List.of(primaryHost, secondaryHost).stream().allMatch(this::checkHost);
-        if (allOk) {
-            log.info("artemis connectivity check successful primaryHost:{} secondaryHost:{}", primaryHost, secondaryHost);
-        }
-    }
-
-    private boolean checkHost(final String host) {
-        final String url = "tcp://" + host + ":" + PORT + "?" + CONNECTION_TIMEOUT_PARAMS;
+        final String url = "tcp://" + primaryHost + ":" + PORT + "?" + CONNECTION_TIMEOUT_PARAMS;
         try (ActiveMQConnectionFactory factory = new ActiveMQConnectionFactory(url);
              Connection connection = factory.createConnection("", "")) {
             connection.start();
-            log.info("artemis connectivity check host:{} port:{} OK", host, PORT);
-            return true;
+            log.info("artemis connectivity check host:{} port:{} OK", primaryHost, PORT);
         } catch (Exception e) {
-            log.error("artemis connectivity check host:{} port:{} FAILED", host, PORT, e);
-            return false;
+            log.error("artemis connectivity check host:{} port:{} FAILED", primaryHost, PORT, e);
         }
     }
 }
