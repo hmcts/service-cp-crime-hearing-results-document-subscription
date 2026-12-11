@@ -8,6 +8,8 @@ import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 import org.springframework.stereotype.Service;
+import uk.gov.hmcts.cp.filters.CorrelationId;
+import uk.gov.hmcts.cp.filters.UUIDService;
 import uk.gov.hmcts.cp.servicebus.mapper.ServiceBusMapper;
 import uk.gov.hmcts.cp.servicebus.mapper.ServiceBusWrapperMapper;
 import uk.gov.hmcts.cp.servicebus.model.ServiceBusWrappedMessage;
@@ -18,7 +20,6 @@ import java.time.OffsetDateTime;
 import java.util.HashSet;
 import java.util.Iterator;
 import java.util.Set;
-import java.util.UUID;
 
 import static uk.gov.hmcts.cp.filters.TracingFilter.CORRELATION_ID_KEY;
 
@@ -35,10 +36,11 @@ public class ServiceBusClientService {
     private final ServiceBusMapper mapper;
     private final JsonMapper jsonMapper;
     private final ServiceBusRetryService retryService;
+    private final UUIDService uuidService;
 
     public void queueMessage(final String queueName, final String targetUrl, final String messageString, final int failureCount) {
         final ServiceBusSenderClient serviceBusSenderClient = clientFactory.senderClient(queueName);
-        final UUID correlationId = UUID.fromString(MDC.get(CORRELATION_ID_KEY));
+        final String correlationId = resolveCorrelationId();
         final ServiceBusWrappedMessage wrappedMessage = wrapperMapper.newWrapper(correlationId, failureCount, targetUrl, messageString);
         final OffsetDateTime nextTryTime = retryService.getNextTryTime(failureCount);
         final ServiceBusMessage serviceBusMessage = mapper.newMessage(jsonMapper.toJson(wrappedMessage), nextTryTime);
@@ -94,4 +96,14 @@ public class ServiceBusClientService {
         }
         return null;
     }
+
+    private String resolveCorrelationId() {
+        String correlationId = MDC.get(CORRELATION_ID_KEY);
+        if (!CorrelationId.isValid(correlationId)) {
+            correlationId = uuidService.randomString();
+            log.info("No usable correlation ID in MDC. Generated correlationId:{} for the queued message.", correlationId);
+        }
+        return correlationId;
+    }
+
 }

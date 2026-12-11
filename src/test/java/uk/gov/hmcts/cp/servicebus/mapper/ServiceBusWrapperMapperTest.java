@@ -18,7 +18,7 @@ class ServiceBusWrapperMapperTest {
 
     @Test
     void mapper_should_create_new_object() {
-        UUID correlationId = UUID.randomUUID();
+        String correlationId = UUID.randomUUID().toString();
         ServiceBusWrappedMessage response = wrapperMapper.newWrapper(correlationId, 1, "https://callback", "wrapped-message");
         assertThat(response.getCorrelationId()).isEqualTo(correlationId);
         assertThat(response.getFailureCount()).isEqualTo(1);

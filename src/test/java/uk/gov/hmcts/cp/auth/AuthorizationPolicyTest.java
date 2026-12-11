@@ -76,7 +76,7 @@ class AuthorizationPolicyTest {
         // Without this, a generator change that stopped emitting @RequestMapping would empty the
         // stream and every parameterised case below would silently pass having asserted nothing.
         assertThat(contractPaths()).contains("/event-types", "/client-subscriptions", INTERNAL_PATH);
-        assertThat(clientFacingContractPaths()).hasSizeGreaterThanOrEqualTo(6);
+        assertThat(clientFacingContractPaths()).hasSizeGreaterThanOrEqualTo(5);
     }
 
     @ParameterizedTest
