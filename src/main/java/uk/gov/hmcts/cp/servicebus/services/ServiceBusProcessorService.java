@@ -90,9 +90,9 @@ public class ServiceBusProcessorService {
     public void handleMessage(final String queueName, final ServiceBusReceivedMessageContext context) {
         final String wrappedMessageString = context.getMessage().getBody().toString();
         final ServiceBusWrappedMessage queueMessage = jsonMapper.fromJson(wrappedMessageString, ServiceBusWrappedMessage.class);
+        MDC.put(CORRELATION_ID_KEY, queueMessage.getCorrelationId());
         log.info("handleMessage processing {} with targetUrl:{}", queueName, queueMessage.getTargetUrl());
         try {
-            MDC.put(CORRELATION_ID_KEY, queueMessage.getCorrelationId().toString());
             serviceBusHandlers.handleMessage(queueName, queueMessage.getTargetUrl(), queueMessage.getMessage());
         } catch (HttpClientErrorException.NotFound notFound) {
             final int failureCount = queueMessage.getFailureCount() + 1;

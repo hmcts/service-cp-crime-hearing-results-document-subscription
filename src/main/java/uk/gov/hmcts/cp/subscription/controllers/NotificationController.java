@@ -63,7 +63,7 @@ public class NotificationController implements InternalApi, NotificationApi {
     public ResponseEntity<Void> createNotification(
             @Valid @RequestBody final EventPayload eventPayload,
             // note the X-Correlation-Id is handled by TracingFilter but we need to declare it because its in the spec
-            @RequestHeader(value = "X-Correlation-Id", required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = "X-Correlation-Id", required = false) final String xCorrelationId) {
         log.info("Received notification request from Progression/HearingNows Service - eventId: {}, hearingId: {}, materialId: {}, eventType: {}",
                 eventPayload.getEventId(),
                 eventPayload.getHearingId(),
@@ -97,7 +97,7 @@ public class NotificationController implements InternalApi, NotificationApi {
     public ResponseEntity<Resource> getDocument(
             @NotNull @PathVariable("clientSubscriptionId") final UUID clientSubscriptionId,
             @NotNull @PathVariable("documentId") final UUID documentId,
-            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final String xCorrelationId) {
         final UUID clientId = UUID.fromString(MDC.get(ClientIdResolutionFilter.MDC_CLIENT_ID));
         log.info("getDocument request clientId:{} clientSubscriptionId:{} documentId:{}", clientId, clientSubscriptionId, documentId);
         notificationManager.validateClientOwnsSubscription(clientId, clientSubscriptionId);

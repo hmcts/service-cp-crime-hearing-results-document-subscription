@@ -12,7 +12,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpRequest;
 import org.springframework.http.client.ClientHttpRequestExecution;
 import org.springframework.http.client.ClientHttpResponse;
-import uk.gov.hmcts.cp.filters.TracingFilter;
+import uk.gov.hmcts.cp.filters.UUIDService;
 
 import java.util.UUID;
 
@@ -22,6 +22,9 @@ import static uk.gov.hmcts.cp.filters.TracingFilter.CORRELATION_ID_KEY;
 
 @ExtendWith(MockitoExtension.class)
 class OutboundTracingInterceptorTest {
+
+    private static final String TOO_SHORT_ID = "abc.123_XYZ-7.abc.123_XYZ-7.abc";
+    private static final String GENERATED_ID = "99999999-8888-7777-6666-555555555555";
 
     @InjectMocks
     OutboundTracingInterceptor interceptor;
@@ -34,6 +37,9 @@ class OutboundTracingInterceptorTest {
 
     @Mock
     ClientHttpResponse clientHttpResponse;
+
+    @Mock
+    UUIDService uuidService;
 
     @BeforeEach
     void setUp() {
@@ -49,24 +55,40 @@ class OutboundTracingInterceptorTest {
     void intercept_adds_X_Correlation_Id_from_MDC() throws Exception {
         final String correlationId = UUID.randomUUID().toString();
         MDC.put(CORRELATION_ID_KEY, correlationId);
-        final HttpHeaders headers = new HttpHeaders();
-        when(request.getHeaders()).thenReturn(headers);
-        when(execution.execute(request, new byte[0])).thenReturn(clientHttpResponse);
 
-        interceptor.intercept(request, new byte[0], execution);
-
-        assertThat(headers.getFirst(TracingFilter.CORRELATION_ID_KEY))
-                .isEqualTo(correlationId);
+        assertThat(interceptAndReadHeader()).isEqualTo(correlationId);
     }
 
     @Test
-    void intercept_does_not_add_header_when_MDC_correlationId_absent() throws Exception {
+    void intercept_generates_an_id_when_MDC_correlationId_absent() throws Exception {
+        when(uuidService.randomString()).thenReturn(GENERATED_ID);
+
+        assertThat(interceptAndReadHeader()).isEqualTo(GENERATED_ID);
+    }
+
+    @Test
+    void intercept_generates_an_id_when_MDC_correlationId_breaks_the_rule() throws Exception {
+        MDC.put(CORRELATION_ID_KEY, TOO_SHORT_ID);
+        when(uuidService.randomString()).thenReturn(GENERATED_ID);
+
+        assertThat(interceptAndReadHeader()).isEqualTo(GENERATED_ID);
+    }
+
+    @Test
+    void intercept_never_sends_a_blank_correlation_id() throws Exception {
+        MDC.put(CORRELATION_ID_KEY, " ".repeat(40));
+        when(uuidService.randomString()).thenReturn(GENERATED_ID);
+
+        assertThat(interceptAndReadHeader()).isNotBlank();
+    }
+
+    private String interceptAndReadHeader() throws Exception {
         final HttpHeaders headers = new HttpHeaders();
         when(request.getHeaders()).thenReturn(headers);
         when(execution.execute(request, new byte[0])).thenReturn(clientHttpResponse);
 
         interceptor.intercept(request, new byte[0], execution);
 
-        assertThat(request.getHeaders().getFirst(TracingFilter.CORRELATION_ID_KEY)).isNull();
+        return headers.getFirst(CORRELATION_ID_KEY);
     }
 }

@@ -60,8 +60,8 @@ class ServiceBusClientServiceTest {
 
     @Test
     void queue_message_should_pass_to_queue() {
-        UUID correlationId = UUID.randomUUID();
-        MDC.put(CORRELATION_ID_KEY, correlationId.toString());
+        String correlationId = UUID.randomUUID().toString();
+        MDC.put(CORRELATION_ID_KEY, correlationId);
         when(clientFactory.senderClient(NOTIFICATIONS_INBOUND_QUEUE)).thenReturn(senderClient);
         when(wrapperMapper.newWrapper(correlationId, 1, callbackUrl, "message")).thenReturn(wrappedMessage);
         when(jsonMapper.toJson(wrappedMessage)).thenReturn("wrapped-message");

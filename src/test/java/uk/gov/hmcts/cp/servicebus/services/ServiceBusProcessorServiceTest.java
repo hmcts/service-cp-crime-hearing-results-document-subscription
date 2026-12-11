@@ -75,7 +75,7 @@ class ServiceBusProcessorServiceTest {
 
     @Test
     void handle_message_should_pass_to_callback_client_with_success() {
-        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID());
+        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID().toString());
         when(context.getMessage()).thenReturn(serviceBusReceivedMessage);
         when(serviceBusReceivedMessage.getBody()).thenReturn(binaryData);
         when(jsonMapper.fromJson("binaryData", ServiceBusWrappedMessage.class)).thenReturn(wrappedMessage);
@@ -90,7 +90,7 @@ class ServiceBusProcessorServiceTest {
     @Test
     void handle_message_should_requeue_if_handler_errors() {
         EventNotificationPayload notificationPayload = EventNotificationPayload.builder().build();
-        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID());
+        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID().toString());
         when(context.getMessage()).thenReturn(serviceBusReceivedMessage);
         when(serviceBusReceivedMessage.getBody()).thenReturn(binaryData);
         when(jsonMapper.fromJson("binaryData", ServiceBusWrappedMessage.class)).thenReturn(wrappedMessage);
@@ -109,7 +109,7 @@ class ServiceBusProcessorServiceTest {
 
     @Test
     void handling_message_with_404_should_requeue_message() {
-        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID());
+        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID().toString());
         when(context.getMessage()).thenReturn(serviceBusReceivedMessage);
         when(serviceBusReceivedMessage.getBody()).thenReturn(binaryData);
         when(jsonMapper.fromJson("binaryData", ServiceBusWrappedMessage.class)).thenReturn(wrappedMessage);
@@ -126,7 +126,7 @@ class ServiceBusProcessorServiceTest {
 
     @Test
     void handling_message_with_404_should_throw_when_max_tries_reached() {
-        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID());
+        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID().toString());
         when(context.getMessage()).thenReturn(serviceBusReceivedMessage);
         when(serviceBusReceivedMessage.getBody()).thenReturn(binaryData);
         when(jsonMapper.fromJson("binaryData", ServiceBusWrappedMessage.class)).thenReturn(wrappedMessage);
@@ -142,7 +142,7 @@ class ServiceBusProcessorServiceTest {
 
     @Test
     void handle_message_should_error_if_callback_client_errors_finally() {
-        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID());
+        when(wrappedMessage.getCorrelationId()).thenReturn(UUID.randomUUID().toString());
         when(context.getMessage()).thenReturn(serviceBusReceivedMessage);
         when(serviceBusReceivedMessage.getBody()).thenReturn(binaryData);
         when(jsonMapper.fromJson("binaryData", ServiceBusWrappedMessage.class)).thenReturn(wrappedMessage);

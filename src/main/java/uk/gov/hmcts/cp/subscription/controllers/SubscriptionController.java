@@ -39,7 +39,7 @@ public class SubscriptionController implements SubscriptionApi {
     @AuditDetail(eventName = "hrds.create-client-subscription", action = "Create")
     public ResponseEntity<ClientSubscription> createClientSubscription(
             final ClientSubscriptionRequest clientSubscriptionRequest,
-            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final String xCorrelationId) {
         final UUID clientId = UUID.fromString(MDC.get(MDC_CLIENT_ID));
         log.info("createClientSubscription callbackUrl:{} clientId:{}",
                 Encode.forJava(clientSubscriptionRequest.getNotificationEndpoint().getCallbackUrl()), clientId);
@@ -54,7 +54,7 @@ public class SubscriptionController implements SubscriptionApi {
     public ResponseEntity<ClientSubscription> updateClientSubscription(
             final UUID clientSubscriptionId,
             final ClientSubscriptionRequest clientSubscriptionRequest,
-            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final String xCorrelationId) {
         final UUID clientId = UUID.fromString(MDC.get(MDC_CLIENT_ID));
         log.info("updateClientSubscription clientSubscriptionId:{} clientId:{}", clientSubscriptionId, clientId);
         subscriptionValidationService.validateClientSubscriptionExists(clientId, clientSubscriptionId);
@@ -66,7 +66,7 @@ public class SubscriptionController implements SubscriptionApi {
     @AuditDetail(eventName = "hrds.get-client-subscription", pathParams = {"clientSubscriptionId"})
     public ResponseEntity<ClientSubscription> getClientSubscription(
             final UUID clientSubscriptionId,
-            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final String xCorrelationId) {
         final UUID clientId = UUID.fromString(MDC.get(MDC_CLIENT_ID));
         log.info("getClientSubscription clientSubscriptionId:{} clientId:{}", clientSubscriptionId, clientId);
         subscriptionValidationService.validateClientSubscriptionExists(clientId, clientSubscriptionId);
@@ -78,7 +78,7 @@ public class SubscriptionController implements SubscriptionApi {
     @AuditDetail(eventName = "hrds.delete-client-subscription", action = "Delete", pathParams = {"clientSubscriptionId"})
     public ResponseEntity<Void> deleteClientSubscription(
             final UUID clientSubscriptionId,
-            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final String xCorrelationId) {
         final UUID clientId = UUID.fromString(MDC.get(MDC_CLIENT_ID));
         log.info("deleteClientSubscription clientSubscriptionId:{} clientId:{}", clientSubscriptionId, clientId);
         subscriptionValidationService.validateClientSubscriptionExists(clientId, clientSubscriptionId);
@@ -91,7 +91,7 @@ public class SubscriptionController implements SubscriptionApi {
     public ResponseEntity<HmacCredentials> rotateClientSubscriptionSecret(
             final UUID clientSubscriptionId,
             final RotateSecretRequest rotateSecretRequest,
-            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final UUID xCorrelationId) {
+            @RequestHeader(value = CORRELATION_ID_KEY, required = false) final String xCorrelationId) {
         final UUID clientId = UUID.fromString(MDC.get(MDC_CLIENT_ID));
         log.info("rotateClientSubscriptionSecret clientSubscriptionId:{} clientId:{}", clientSubscriptionId, clientId);
         subscriptionValidationService.validateClientSubscriptionExists(clientId, clientSubscriptionId);
