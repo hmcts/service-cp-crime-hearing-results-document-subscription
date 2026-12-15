@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.util.UUID;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -85,6 +86,41 @@ class TracingFilterTest {
         verify(response).setHeader(TracingFilter.CORRELATION_ID_KEY, correlationId);
         verify(filterChain).doFilter(request, response);
         assertThat(MDC.get(TracingFilter.CORRELATION_ID_KEY)).isNull();
+    }
+
+    @Test
+    void common_platform_header_should_be_used_when_the_standard_header_is_missing() throws ServletException, IOException {
+        final String correlationId = UUID.randomUUID().toString();
+        when(request.getHeader(TracingFilter.CORRELATION_ID_KEY)).thenReturn(null);
+        when(request.getHeader(CorrelationId.COMMON_PLATFORM_HEADER)).thenReturn(correlationId);
+
+        tracingFilter.doFilterInternal(request, response, filterChain);
+
+        verify(response).setHeader(TracingFilter.CORRELATION_ID_KEY, correlationId);
+        verify(filterChain).doFilter(request, response);
+    }
+
+    @Test
+    void standard_header_should_win_when_both_headers_are_present() throws ServletException, IOException {
+        final String correlationId = UUID.randomUUID().toString();
+        when(request.getHeader(TracingFilter.CORRELATION_ID_KEY)).thenReturn(correlationId);
+
+        tracingFilter.doFilterInternal(request, response, filterChain);
+
+        verify(response).setHeader(TracingFilter.CORRELATION_ID_KEY, correlationId);
+        verify(request, never()).getHeader(CorrelationId.COMMON_PLATFORM_HEADER);
+    }
+
+    @Test
+    void common_platform_header_failing_the_rule_should_be_replaced_with_a_generated_id() throws ServletException, IOException {
+        final String generated = "283bdad6-6a67-4e74-9f28-e556d7410e59";
+        when(request.getHeader(TracingFilter.CORRELATION_ID_KEY)).thenReturn(null);
+        when(request.getHeader(CorrelationId.COMMON_PLATFORM_HEADER)).thenReturn("too-short");
+        when(uuidService.randomString()).thenReturn(generated);
+
+        tracingFilter.doFilterInternal(request, response, filterChain);
+
+        verify(response).setHeader(TracingFilter.CORRELATION_ID_KEY, generated);
     }
 
     @Test
