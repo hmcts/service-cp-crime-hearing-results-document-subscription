@@ -7,11 +7,13 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.slf4j.MDC;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 import uk.gov.hmcts.cp.filters.ClientIdResolutionFilter;
 import uk.gov.hmcts.cp.openapi.model.EventPayload;
 import uk.gov.hmcts.cp.servicebus.services.ServiceBusClientService;
@@ -32,7 +34,8 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.http.HttpStatus.ACCEPTED;
 import static org.springframework.http.HttpStatus.BAD_REQUEST;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_INBOUND_QUEUE;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.azureProperties;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.NOTIFICATIONS_INBOUND_QUEUE;
 
 @ExtendWith(MockitoExtension.class)
 class NotificationControllerTest {
@@ -47,6 +50,9 @@ class NotificationControllerTest {
     NotificationManager notificationManager;
     @Mock
     AppProperties appProperties;
+
+    @Spy
+    ServiceBusProperties serviceBusProperties = azureProperties();
 
     @InjectMocks
     NotificationController notificationController;

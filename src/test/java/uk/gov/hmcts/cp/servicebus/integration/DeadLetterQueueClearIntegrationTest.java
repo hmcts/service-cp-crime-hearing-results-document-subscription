@@ -17,7 +17,7 @@ import uk.gov.hmcts.cp.subscription.integration.config.PostgresInitialise;
 import java.time.Duration;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_INBOUND_QUEUE;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.NOTIFICATIONS_INBOUND_QUEUE;
 
 @Slf4j
 @ContextConfiguration(initializers = {PostgresInitialise.class, ServiceBusAvailabilityCheck.class})

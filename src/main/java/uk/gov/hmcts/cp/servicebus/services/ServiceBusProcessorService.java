@@ -21,8 +21,6 @@ import java.util.Map;
 
 import static org.awaitility.Awaitility.await;
 import static uk.gov.hmcts.cp.filters.TracingFilter.CORRELATION_ID_KEY;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_INBOUND_QUEUE;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
 
 @Service
 @RequiredArgsConstructor
@@ -38,6 +36,7 @@ public class ServiceBusProcessorService {
     private final ServiceBusClientService clientService;
     private final JsonMapper jsonMapper;
     private final ServiceBusHandlers serviceBusHandlers;
+    private final QueueAccessChecker queueAccessChecker;
 
     @Value("${service-bus.auto-start-processors:true}")
     private boolean autoStartProcessors;
@@ -51,15 +50,13 @@ public class ServiceBusProcessorService {
             return;
         }
         try {
-            await()
-                    .atMost(Duration.ofSeconds(MAX_WAIT_SECONDS))
-                    .pollInterval(Duration.ofSeconds(POLL_SECONDS))
-                    .until(adminService::isServiceBusReady);
-            log.info("createServiceBusQueues creating service bus queues");
-            adminService.createQueue(NOTIFICATIONS_INBOUND_QUEUE);
-            startMessageProcessor(NOTIFICATIONS_INBOUND_QUEUE);
-            adminService.createQueue(NOTIFICATIONS_OUTBOUND_QUEUE);
-            startMessageProcessor(NOTIFICATIONS_OUTBOUND_QUEUE);
+            if (properties.isEmulator()) {
+                createEmulatorQueues();
+            }
+            startMessageProcessor(properties.getInboundQueue());
+            startMessageProcessor(properties.getOutboundQueue());
+            checkQueueAccess(properties.getInboundQueue());
+            checkQueueAccess(properties.getOutboundQueue());
         } catch (Exception e) {
             log.error("Failed to initialise serviceBus. {}", e.getMessage());
         }
@@ -119,5 +116,20 @@ public class ServiceBusProcessorService {
     public void handleError(final String queueName, final ServiceBusErrorContext errorContext) {
         // We should only be called when failCount has exceeded maxTries and message go to DLQ
         log.error("handleError unexpected error on {} moving to DLQ", queueName, errorContext.getException());
+    }
+
+    private void checkQueueAccess(final String queueName) {
+        queueAccessChecker.canReceive(queueName);
+        queueAccessChecker.canSend(queueName);
+    }
+
+    private void createEmulatorQueues() {
+        await()
+                .atMost(Duration.ofSeconds(MAX_WAIT_SECONDS))
+                .pollInterval(Duration.ofSeconds(POLL_SECONDS))
+                .until(adminService::isServiceBusReady);
+        log.info("createEmulatorQueues creating service bus queues");
+        adminService.createQueue(properties.getInboundQueue());
+        adminService.createQueue(properties.getOutboundQueue());
     }
 }

@@ -1,14 +1,18 @@
 package uk.gov.hmcts.cp.servicebus.services;
 
 import com.azure.core.util.BinaryData;
+import com.azure.messaging.servicebus.ServiceBusClientBuilder.ServiceBusProcessorClientBuilder;
+import com.azure.messaging.servicebus.ServiceBusProcessorClient;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessage;
 import com.azure.messaging.servicebus.ServiceBusReceivedMessageContext;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.HttpServerErrorException;
 import uk.gov.hmcts.cp.openapi.model.EventNotificationPayload;
@@ -22,11 +26,18 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.Mockito.RETURNS_SELF;
+import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.NOTIFICATIONS_INBOUND_QUEUE;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
 
 @ExtendWith(MockitoExtension.class)
 class ServiceBusProcessorServiceTest {
@@ -44,10 +55,14 @@ class ServiceBusProcessorServiceTest {
     ServiceBusClientService serviceBusClientService;
     @Mock
     ServiceBusHandlers serviceBusHandlers;
+    @Mock
+    QueueAccessChecker queueAccessChecker;
 
     @InjectMocks
     ServiceBusProcessorService serviceBusProcessorService;
 
+    @Mock
+    ServiceBusProcessorClient processorClient;
     @Mock
     BinaryData binaryData;
     @Mock
@@ -61,10 +76,39 @@ class ServiceBusProcessorServiceTest {
     private String callbackUrl = "http://callback";
 
     @Test
-    void initialise_should_wait_60_secs_for_service_bus() {
-        // its tricky to mock the buildProcessClient so we need to rely on our integrations tests here
-        // And actually we only use stop for int tests so that we can cleanup so we dont need unit test
-        // i.e. struggle with when(clientBuilder.processMessage(any(Consumer.class))).thenReturn(clientBuilder);
+    void initialise_on_azure_should_start_processors_without_admin_calls() {
+        givenQueuesAreConfigured(false);
+
+        serviceBusProcessorService.initialiseServiceBus();
+
+        verifyNoInteractions(adminService);
+        verify(processorClient, times(2)).start();
+    }
+
+    @Test
+    void initialise_should_check_access_to_both_queues_after_starting_processors() {
+        givenQueuesAreConfigured(false);
+
+        serviceBusProcessorService.initialiseServiceBus();
+
+        final InOrder inOrder = inOrder(processorClient, queueAccessChecker);
+        inOrder.verify(processorClient, times(2)).start();
+        inOrder.verify(queueAccessChecker).canReceive(NOTIFICATIONS_INBOUND_QUEUE);
+        inOrder.verify(queueAccessChecker).canSend(NOTIFICATIONS_INBOUND_QUEUE);
+        inOrder.verify(queueAccessChecker).canReceive(NOTIFICATIONS_OUTBOUND_QUEUE);
+        inOrder.verify(queueAccessChecker).canSend(NOTIFICATIONS_OUTBOUND_QUEUE);
+    }
+
+    @Test
+    void initialise_on_emulator_should_create_queues_and_start_processors() {
+        givenQueuesAreConfigured(true);
+        when(adminService.isServiceBusReady()).thenReturn(true);
+
+        serviceBusProcessorService.initialiseServiceBus();
+
+        verify(adminService).createQueue(NOTIFICATIONS_INBOUND_QUEUE);
+        verify(adminService).createQueue(NOTIFICATIONS_OUTBOUND_QUEUE);
+        verify(processorClient, times(2)).start();
     }
 
     @Test
@@ -153,5 +197,16 @@ class ServiceBusProcessorServiceTest {
         when(properties.getMaxTries()).thenReturn(1);
 
         assertThrows(HttpServerErrorException.class, () -> serviceBusProcessorService.handleMessage(NOTIFICATIONS_OUTBOUND_QUEUE, context));
+    }
+
+    private void givenQueuesAreConfigured(final boolean emulator) {
+        final ServiceBusProcessorClientBuilder builder = mock(ServiceBusProcessorClientBuilder.class, RETURNS_SELF);
+        ReflectionTestUtils.setField(serviceBusProcessorService, "autoStartProcessors", true);
+        when(properties.isEmulator()).thenReturn(emulator);
+        when(properties.getInboundQueue()).thenReturn(NOTIFICATIONS_INBOUND_QUEUE);
+        when(properties.getOutboundQueue()).thenReturn(NOTIFICATIONS_OUTBOUND_QUEUE);
+        when(clientFactory.processorClientBuilder(NOTIFICATIONS_INBOUND_QUEUE)).thenReturn(builder);
+        when(clientFactory.processorClientBuilder(NOTIFICATIONS_OUTBOUND_QUEUE)).thenReturn(builder);
+        doReturn(processorClient).when(builder).buildProcessorClient();
     }
 }

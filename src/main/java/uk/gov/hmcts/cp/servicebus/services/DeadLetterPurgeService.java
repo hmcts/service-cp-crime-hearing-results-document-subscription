@@ -5,9 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
-
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_INBOUND_QUEUE;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
+import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 
 /**
  * Daily scheduled purge of dead-letter messages older than the configured retention, in every
@@ -22,6 +20,7 @@ import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIO
 public class DeadLetterPurgeService {
 
     private final ServiceBusClientService serviceBusClientService;
+    private final ServiceBusProperties properties;
 
     @Value("${dead-letter.purge.retention-days}")
     private int retentionDays;
@@ -29,8 +28,8 @@ public class DeadLetterPurgeService {
     @Scheduled(cron = "${dead-letter.purge.cron}")
     public void purgeOldDeadLetters() {
         log.info("DeadLetterPurge starting — removing dead-letter messages older than {} days", retentionDays);
-        final int inbound = serviceBusClientService.clearDeadLetterQueue(NOTIFICATIONS_INBOUND_QUEUE, retentionDays);
-        final int outbound = serviceBusClientService.clearDeadLetterQueue(NOTIFICATIONS_OUTBOUND_QUEUE, retentionDays);
+        final int inbound = serviceBusClientService.clearDeadLetterQueue(properties.getInboundQueue(), retentionDays);
+        final int outbound = serviceBusClientService.clearDeadLetterQueue(properties.getOutboundQueue(), retentionDays);
         log.info("DeadLetterPurge removed {} inbound and {} outbound dead-letter messages older than {} days",
                 inbound, outbound, retentionDays);
     }

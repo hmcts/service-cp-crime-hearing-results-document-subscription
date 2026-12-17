@@ -1,5 +1,6 @@
 package uk.gov.hmcts.cp.servicebus.services;
 
+import com.azure.core.amqp.AmqpRetryOptions;
 import com.azure.identity.DefaultAzureCredentialBuilder;
 import com.azure.messaging.servicebus.ServiceBusClientBuilder;
 import com.azure.messaging.servicebus.ServiceBusReceiverClient;
@@ -12,10 +13,14 @@ import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 import uk.gov.hmcts.cp.vault.VaultServiceProperties;
 
 import java.net.URI;
+import java.time.Duration;
 
 @Component
 @AllArgsConstructor
 public class ServiceBusClientFactory {
+
+    private static final Duration ACCESS_CHECK_TIMEOUT = Duration.ofSeconds(10);
+    private static final int ACCESS_CHECK_RETRIES = 1;
 
     private final ServiceBusProperties properties;
     private final VaultServiceProperties vaultServiceProperties;
@@ -35,6 +40,20 @@ public class ServiceBusClientFactory {
                 .subQueue(SubQueue.DEAD_LETTER_QUEUE)
                 .receiveMode(ServiceBusReceiveMode.PEEK_LOCK)
                 .buildClient();
+    }
+
+    public ServiceBusReceiverClient accessCheckReceiverClient(final String queueName) {
+        return accessCheckClientBuilder().receiver().queueName(queueName).buildClient();
+    }
+
+    public ServiceBusSenderClient accessCheckSenderClient(final String queueName) {
+        return accessCheckClientBuilder().sender().queueName(queueName).buildClient();
+    }
+
+    private ServiceBusClientBuilder accessCheckClientBuilder() {
+        return clientBuilder().retryOptions(new AmqpRetryOptions()
+                .setTryTimeout(ACCESS_CHECK_TIMEOUT)
+                .setMaxRetries(ACCESS_CHECK_RETRIES));
     }
 
     private ServiceBusClientBuilder clientBuilder() {

@@ -21,6 +21,7 @@ import uk.gov.hmcts.cp.filters.ClientIdResolutionFilter;
 import uk.gov.hmcts.cp.openapi.api.InternalApi;
 import uk.gov.hmcts.cp.openapi.api.NotificationApi;
 import uk.gov.hmcts.cp.openapi.model.EventPayload;
+import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 import uk.gov.hmcts.cp.servicebus.services.ServiceBusClientService;
 import uk.gov.hmcts.cp.subscription.config.AppProperties;
 import uk.gov.hmcts.cp.subscription.config.EnvironmentName;
@@ -36,7 +37,6 @@ import java.util.Optional;
 import java.util.UUID;
 
 import static uk.gov.hmcts.cp.filters.TracingFilter.CORRELATION_ID_KEY;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_INBOUND_QUEUE;
 
 /**
  * Handles notification events and document retrieval for subscribers.
@@ -52,6 +52,7 @@ public class NotificationController implements InternalApi, NotificationApi {
     private final NotificationManager notificationManager;
     private final JsonMapper jsonMapper;
     private final AppProperties appProperties;
+    private final ServiceBusProperties serviceBusProperties;
 
     @Override
     public Optional<NativeWebRequest> getRequest() {
@@ -84,7 +85,7 @@ public class NotificationController implements InternalApi, NotificationApi {
 
         if (eventTypeService.eventExists(eventPayload.getEventType())) {
             final String eventjson = jsonMapper.toJson(eventPayload);
-            clientService.queueMessage(NOTIFICATIONS_INBOUND_QUEUE, null, eventjson, 0);
+            clientService.queueMessage(serviceBusProperties.getInboundQueue(), null, eventjson, 0);
             return new ResponseEntity<>(HttpStatus.ACCEPTED);
         }
 

@@ -1,24 +1,31 @@
 package uk.gov.hmcts.cp.servicebus.services;
 
+import com.azure.core.exception.HttpResponseException;
 import com.azure.messaging.servicebus.administration.ServiceBusAdministrationClient;
 import com.azure.messaging.servicebus.administration.models.QueueRuntimeProperties;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
 import org.mockito.junit.jupiter.MockitoExtension;
+import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_INBOUND_QUEUE;
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.azureProperties;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.NOTIFICATIONS_INBOUND_QUEUE;
+import static uk.gov.hmcts.cp.servicebus.config.ServiceBusTestProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
 
 @ExtendWith(MockitoExtension.class)
 class QueueSizeLoggerTest {
 
     @Mock
     ServiceBusAdministrationClient administrationClient;
+
+    @Spy
+    ServiceBusProperties properties = azureProperties();
 
     @InjectMocks
     QueueSizeLogger queueSizeLogger;
@@ -35,6 +42,18 @@ class QueueSizeLoggerTest {
         verify(administrationClient).getQueueRuntimeProperties(NOTIFICATIONS_INBOUND_QUEUE);
         verify(administrationClient).getQueueRuntimeProperties(NOTIFICATIONS_OUTBOUND_QUEUE);
         verify(inboundProps).getScheduledMessageCount();
+        verify(outboundProps).getScheduledMessageCount();
+    }
+
+    @Test
+    void queue_size_denied_for_one_queue_should_still_log_the_other() {
+        final QueueRuntimeProperties outboundProps = mock(QueueRuntimeProperties.class);
+        when(administrationClient.getQueueRuntimeProperties(NOTIFICATIONS_INBOUND_QUEUE))
+                .thenThrow(new HttpResponseException("Manage claim required", null));
+        when(administrationClient.getQueueRuntimeProperties(NOTIFICATIONS_OUTBOUND_QUEUE)).thenReturn(outboundProps);
+
+        queueSizeLogger.logQueueSizes();
+
         verify(outboundProps).getScheduledMessageCount();
     }
 }
