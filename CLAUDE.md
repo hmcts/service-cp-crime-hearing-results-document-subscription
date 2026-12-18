@@ -141,6 +141,8 @@ uk.gov.hmcts.cp/
 | `AZURE_SERVICE_BUS_AUTO_START_PROCESSORS` | Enable async Service Bus processing | `true` |
 | `SERVICE_BUS_RETRY_SECONDS` | Comma-separated retry delays (ms) | `0,1000,2000,10000,30000,60000` |
 | `SERVICE_BUS_MAX_TRIES` | Max delivery attempts | `5` |
+| `SERVICE_BUS_INBOUND_QUEUE` | Inbound queue name | `hrds.notifications.inbound` |
+| `SERVICE_BUS_OUTBOUND_QUEUE` | Outbound queue name | `hrds.notifications.outbound` |
 | `SUBSCRIPTION_OAUTH_ENABLED` | Enforce OAuth on subscription endpoints | `true` |
 | `AZURE_VAULT_ENABLED` | Use Azure Key Vault for HMAC secrets | `false` |
 | `AZURE_VAULT_URI` | Key Vault URI (when enabled) | — |

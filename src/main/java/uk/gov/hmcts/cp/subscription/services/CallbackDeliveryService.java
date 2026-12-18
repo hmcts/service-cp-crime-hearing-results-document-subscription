@@ -7,6 +7,7 @@ import org.springframework.stereotype.Service;
 import uk.gov.hmcts.cp.hmac.managers.HmacManager;
 import uk.gov.hmcts.cp.openapi.model.EventNotificationPayload;
 import uk.gov.hmcts.cp.openapi.model.EventPayload;
+import uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties;
 import uk.gov.hmcts.cp.servicebus.services.ServiceBusClientService;
 import uk.gov.hmcts.cp.subscription.entities.ClientEntity;
 import uk.gov.hmcts.cp.subscription.entities.ClientHmacEntity;
@@ -17,8 +18,6 @@ import uk.gov.hmcts.cp.subscription.repositories.ClientHmacRepository;
 
 import java.util.List;
 import java.util.UUID;
-
-import static uk.gov.hmcts.cp.servicebus.config.ServiceBusProperties.NOTIFICATIONS_OUTBOUND_QUEUE;
 
 @Service
 @Slf4j
@@ -34,6 +33,7 @@ public class CallbackDeliveryService {
     private final JsonMapper jsonMapper;
     private final ServiceBusClientService clientService;
     private final HmacManager hmacManager;
+    private final ServiceBusProperties serviceBusProperties;
 
     public void submitOutboundEvents(final EventPayload eventPayload, final UUID documentId) {
         final String eventType = eventPayload.getEventType();
@@ -51,7 +51,7 @@ public class CallbackDeliveryService {
                 log.info("Skipping notification for EXAMPLE callback endpoint:{}", client.getCallbackUrl());
             } else {
                 final String payload = jsonMapper.toJson(payloadWrapper);
-                clientService.queueMessage(NOTIFICATIONS_OUTBOUND_QUEUE, client.getCallbackUrl(), payload, 0);
+                clientService.queueMessage(serviceBusProperties.getOutboundQueue(), client.getCallbackUrl(), payload, 0);
             }
         }
     }

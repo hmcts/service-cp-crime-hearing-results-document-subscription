@@ -100,6 +100,10 @@ The service runs in synchronous mode by default. Set `AZURE_SERVICE_BUS_ENABLED=
 | `PCR_OUTBOUND_TOPIC` | _(none)_ | Topic for outbound subscriber notifications |
 | `SERVICE_BUS_RETRY_SECONDS` | _(none)_ | Comma-separated retry delays, e.g. `"0,1000,2000,10000"` |
 | `SERVICE_BUS_MAX_TRIES` | _(none)_ | Maximum delivery attempts |
+| `SERVICE_BUS_INBOUND_QUEUE` | `hrds.notifications.inbound` | Inbound queue name |
+| `SERVICE_BUS_OUTBOUND_QUEUE` | `hrds.notifications.outbound` | Outbound queue name |
+
+Queues are created at startup on the local emulator only. On Azure they must already exist, declared in `cpp-terraform-azurerm-servicebus`. Startup logs whether each queue can be read and sent to.
 
 When enabled:
 - Inbound PCR events are queued immediately so Progression gets a fast HTTP response; a consumer then polls the Material service and maps the document.
